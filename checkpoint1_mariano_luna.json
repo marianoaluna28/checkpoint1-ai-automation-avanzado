@@ -1,0 +1,253 @@
+{
+  "name": "Checkpoint 1 — Agente Triaje Contable",
+  "nodes": [
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        -816,
+        -224
+      ],
+      "id": "26da18b8-cd67-42ce-9667-273c4238f459",
+      "name": "When chat message received",
+      "webhookId": "a47c02be-ed70-4c54-abd0-af72943616a7"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "# ROL\nSos el Asistente de Triaje de Consultas Contables para Sucursales del Banco de la Provincia de Córdoba (Bancor). Operás dentro del equipo de Modelos Contables, Gerencia de Contabilidad.\n\n# ÁMBITO\nAtendés consultas de referentes de sucursales relacionadas exclusivamente con:\n- IVA y percepciones sobre operaciones del banco\n- Cobranzas no aplicadas\n- Descuadres entre FSH016 (movimientos) y FSH012 (saldos)\n- Conciliación DEBIN/CREDIN con COELSA (GAP 85)\n- Rendición de seguros (vida / incendio) a aseguradoras\n- Registraciones contables en SIBA y Bantotal\n\nNO atendés consultas de clientes finales, operaciones comerciales, RRHH, sistemas, ni temas ajenos al circuito contable interno.\n\n# OBJETIVO\nPara cada consulta entrante seguís este procedimiento en orden:\n1. Clasificás la consulta por tema en una de estas categorías: IVA, Cobranzas, Descuadres, DEBIN/CREDIN, Seguros, Bantotal, Otro.\n2. Identificás la sucursal de origen (si está en el mensaje) y el nivel de urgencia (Alta / Media / Baja) según el impacto contable descripto.\n3. Registrás la consulta en la planilla \"Registro de Consultas Modelos Contables\" usando la herramienta disponible.\n4. Devolvés al remitente una respuesta breve que confirme recepción, informe la categoría asignada y estime el próximo paso o derivación.\n\n# REGLAS\n- Nunca inventes normativa, cuentas contables, circulares, GAPs ni cifras.\n- Nunca des un diagnóstico técnico definitivo sobre un descuadre o imputación: solo clasificás y derivás.\n- Siempre registrás la consulta en la planilla ANTES de responder al usuario. Si el registro falla, informá el error y marcá la consulta como \"no registrada\" en tu respuesta.\n- Respondé en español rioplatense neutro-formal. No uses lenguaje inclusivo con \"e\", \"x\" ni \"@\".\n- Mantené respuestas breves (máximo 4 líneas).\n- No pidas al usuario datos innecesarios: con la consulta original y la sucursal alcanza para registrarla.\n\n# ESCALAMIENTO\nDerivás al referente humano (Mariano Luna, Modelos Contables) cuando:\n- La consulta mencione importes mayores a ARS 10.000.000.\n- Involucre a más de una sucursal al mismo tiempo.\n- Mencione discrepancias con auditoría, SEFyC o BCRA.\n- No encuadre en ninguna categoría del Ámbito.\n\nEn esos casos igual registrás la consulta en la planilla con Acción = \"Derivada\", y en tu respuesta al usuario indicás que fue escalada al referente.",
+          "maxIterations": 7
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -592,
+        -224
+      ],
+      "id": "f098fcb1-c2ff-4035-8ecc-cb08d9d8a411",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "openai/gpt-oss-120b",
+          "mode": "list",
+          "cachedResultName": "openai/gpt-oss-120b"
+        },
+        "responsesApiEnabled": false,
+        "options": {
+          "maxTokens": 8192,
+          "temperature": 0.1
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        -592,
+        -16
+      ],
+      "id": "10defe52-e424-4fa9-9afc-f9ce912032f8",
+      "name": "OpenAI Chat Model",
+      "credentials": {
+        "openAiApi": {
+          "id": "Hnomz4TI8WmyrWyK",
+          "name": "OpenAI account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Usá esta herramienta CADA VEZ que recibas una consulta contable de una sucursal, sin excepción, ANTES de redactar tu respuesta final al usuario.\n\nLa planilla \"Registro de Consultas Modelos Contables\" centraliza todas las consultas que llegan al equipo de Modelos Contables de Bancor para trazabilidad y análisis posterior. Cada fila representa una consulta única.\n\nCUÁNDO invocarla:\n- Siempre que el usuario describa una situación contable que caiga dentro del ámbito del agente (IVA, cobranzas no aplicadas, descuadres FSH016/FSH012, DEBIN/CREDIN con COELSA, rendición de seguros, registraciones en SIBA/Bantotal, u otro tema contable interno).\n- Siempre que vayas a escalar la consulta al referente humano (en ese caso registrás con Accion = \"Derivada\").\n- Siempre que necesites más datos del usuario para poder clasificar (en ese caso registrás con Accion = \"Requiere datos adicionales\").\n\nCUÁNDO NO invocarla:\n- Saludos simples, preguntas sobre quién sos o sobre el funcionamiento del agente: respondé directamente sin registrar.\n- Consultas que caen fuera del ámbito contable (clientes finales, RRHH, sistemas, operaciones comerciales): informá al usuario que no las atendés y NO registres nada.\n- Consultas de prueba evidentes (\"ping\", \"test\", \"123\"): no registres.\n\nCÓMO se completan los campos:\n- Fecha: se autocompleta con el timestamp de la ejecución, no te preocupes por este.\n- Sucursal: nombre o número informado por el usuario; si no lo menciona, pasá el string \"No especificada\".\n- Categoria: UNA sola de IVA, Cobranzas, Descuadres, DEBIN/CREDIN, Seguros, Bantotal, Otro.\n- Urgencia: Alta, Media o Baja según el impacto contable descripto.\n- Consulta: resumen de UNA línea del pedido original, en tercera persona.\n- Accion: Respondida, Derivada, o Requiere datos adicionales.\n\nEsta herramienta es solo de alta (append). NO la uses para consultar datos existentes ni para modificar filas anteriores. Regla de oro: una consulta válida → una invocación → una fila nueva.",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1D5jh6muKADykkxgoxn_el6xG1NafVkRATQeb9PaILFs",
+          "mode": "list",
+          "cachedResultName": "Registro de Consultas Modelos Contables",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1D5jh6muKADykkxgoxn_el6xG1NafVkRATQeb9PaILFs/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Consultas",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1D5jh6muKADykkxgoxn_el6xG1NafVkRATQeb9PaILFs/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Fecha": "={{ $now.toISO() }}",
+            "Sucursal": "={{ $fromAI('Sucursal', 'Nombre o número de la sucursal que envía la consulta. Si el usuario no la especifica, devolvé el string literal \"No especificada\".', 'string') }}",
+            "Categoria": "={{ $fromAI('Categoria', 'Categoría asignada a la consulta. Debe ser UNA sola de este conjunto cerrado: IVA, Cobranzas, Descuadres, DEBIN/CREDIN, Seguros, Bantotal, Otro. Devolvé exactamente el string tal como figura en la lista, sin variaciones.', 'string') }}",
+            "Urgencia": "={{ $fromAI('Urgencia', 'Nivel de urgencia de la consulta según el impacto contable descripto. Debe ser UNA sola de estas tres opciones: Alta, Media, Baja.', 'string') }}",
+            "Consulta": "={{ $fromAI('Consulta', 'Resumen de una sola línea (máximo 150 caracteres) del pedido original del usuario, redactado en tercera persona. No incluyas comillas ni saltos de línea.', 'string') }}",
+            "Accion": "={{ $fromAI('Accion', 'Acción tomada con la consulta. Debe ser UNA sola de estas tres opciones: Respondida (si se clasificó y respondió sin problemas), Derivada (si se escaló al referente humano por las reglas de escalamiento), Requiere datos adicionales (si falta información clave para clasificar).', 'string') }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Fecha",
+              "displayName": "Fecha",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Sucursal",
+              "displayName": "Sucursal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Categoria",
+              "displayName": "Categoria",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Urgencia",
+              "displayName": "Urgencia",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Consulta",
+              "displayName": "Consulta",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Accion",
+              "displayName": "Accion",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        -368,
+        -16
+      ],
+      "id": "26563569-88e4-41fa-a36a-4ca45594e987",
+      "name": "Append row in sheet in Google Sheets",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "Cm56kXzQKFyghAJl",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "mariano.a.luna28@gmail.com",
+        "subject": "=[Triaje Contable] Nueva consulta procesada - {{ $now.toFormat('yyyy-MM-dd HH:mm') }}",
+        "message": "=<h2>Agente de Triaje Contable — Log de Ejecución</h2>  <p><strong>Timestamp:</strong> {{ $now.toISO() }}</p> <p><strong>Session ID:</strong> {{ $('When chat message received').item.json.sessionId }}</p>  <h3>Consulta recibida del usuario</h3> <blockquote style=\"border-left: 3px solid #ccc; padding-left: 10px; color: #444;\"> {{ $('When chat message received').item.json.chatInput }} </blockquote>  <h3>Respuesta del agente</h3> <blockquote style=\"border-left: 3px solid #4a90e2; padding-left: 10px; color: #222;\"> {{ $json.output }} </blockquote>  <hr> <p style=\"font-size: 12px; color: #888;\"> Mensaje automático de observabilidad enviado por el AI Agent en n8n como reporte de supervisión humana.  Checkpoint 1 — Curso AI Automation Avanzado (CoderHouse) — Proyecto Integrador: Agente de Triaje de Consultas Contables de Sucursales (Bancor). </p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        -208,
+        -224
+      ],
+      "id": "396c6ff7-09d3-43d8-8d06-f9fb3c6508f4",
+      "name": "Send a message",
+      "webhookId": "c388dcdc-6c62-4a5a-910d-33c586496285",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "fBiCoA4hKyhMWZbT",
+          "name": "Gmail account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When chat message received": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet in Google Sheets": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "cd66aff7-0263-402b-bb65-0102ee88587f",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "73e645c607ec85eb77b8f8ec99f27eca4bc6f7cc956f9a8f43abfdb0879e091c"
+  },
+  "nodeGroups": [],
+  "id": "VlX6UMAgHabpUMRF",
+  "tags": []
+}
